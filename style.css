@@ -1,12 +1,12 @@
 :root{
   --sea:#e2ebee;--paper:#f8fbfb;--ink:#10303c;--muted:#5b7580;--line:#b9ccd3;
-  --accent:#1c5d7c;--ok:#2f7d4f;--okbg:#dff0e6;--bad:#b5402d;--badbg:#f6e0db;
+  --water:#cfe0e6;--land:#9fbfcd;--ctx:#bccdd3;--accent:#1c5d7c;--ok:#2f7d4f;--okbg:#dff0e6;--bad:#b5402d;--badbg:#f6e0db;
   --serif:"Iowan Old Style",Palatino,"Palatino Linotype",Georgia,serif;
   --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root{--sea:#0f2229;--paper:#162f39;--ink:#e3eef1;--muted:#8fa9b3;--line:#2c4955;
-    --accent:#6fb3d3;--ok:#6cc38f;--okbg:#1b3b2b;--bad:#ef8a78;--badbg:#42221d}
+    --water:#0c1a20;--land:#3e6b7e;--ctx:#223c47;--accent:#6fb3d3;--ok:#6cc38f;--okbg:#1b3b2b;--bad:#ef8a78;--badbg:#42221d}
 }
 *{box-sizing:border-box}
 html,body{margin:0;min-height:100%}
@@ -61,3 +61,19 @@ button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:tra
 .miss span{color:var(--muted);font-size:.92rem;display:block}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+p.sub.small{font-size:.88rem;margin:8px 0 0}
+.shp{display:block;aspect-ratio:1}
+.shp svg{width:100%;height:100%;display:block}
+.shp path{fill:var(--accent)}
+.shp.head{width:min(62vw,240px);margin:6px auto 0}
+.q.slim{margin-bottom:12px}.q.slim .big{font-size:1.9rem}
+.mapwrap{position:relative}
+.map{width:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;background:var(--water);border:1.5px solid var(--ink);border-radius:4px}
+.map .ctx{fill:var(--ctx);stroke:var(--paper);stroke-width:.5;vector-effect:non-scaling-stroke}
+.map .cty{fill:var(--land);stroke:var(--paper);stroke-width:.9;vector-effect:non-scaling-stroke}
+.map .cty.ok{fill:var(--ok)}.map .cty.bad{fill:var(--bad)}
+.map .ring{fill:none;stroke:var(--ok);stroke-width:3;vector-effect:non-scaling-stroke}
+.zoom{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:6px}
+.zb{width:40px;height:40px;border:1.5px solid var(--ink);background:var(--paper);border-radius:4px;font-size:1.2rem;line-height:1;padding:0}
+.hint{text-align:center}

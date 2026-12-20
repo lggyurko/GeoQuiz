@@ -1,21 +1,22 @@
 # Geo Quiz
 
-Countries, capitals and flags quiz. Static files only; installable on a phone and works offline.
+Countries, capitals, flags and maps quiz. Static files only; installable on a phone and works offline.
 
-**Modes:** country→capital, capital→country, country→flag, flag→country, and all mixed.
-**Scope:** global mix or one continent. **Choices:** easy (random) or hard (same subregion, look-alike flags).
-**Countries:** the 193 UN members plus Vatican City (194 in total).
+**Capitals and flags:** country→capital, capital→country, country→flag, flag→country, all mixed.
+**Maps:** find a country on a map with borders (tap, pinch/drag to zoom), name→outline, outline→name, all mixed.
+**Scope:** global mix or one continent. **Difficulty:** Easy (random choices, larger countries only on maps) or Hard (look-alike choices, small countries and islands included).
+**Countries:** the 193 UN members plus Vatican City (194). Tuvalu has no outline in the map data, so it appears only in the capital and flag modes.
 
 ## Publish on GitHub Pages
-1. Create a repo and upload everything in this folder, with `index.html` at the repo root (omit `tools/` if you like).
-2. Repo Settings → Pages → Source: *Deploy from a branch*, branch `main`, folder `/ (root)`.
-3. Open `https://<user>.github.io/<repo>/` on your phone and keep the page open for a few seconds so it caches.
-   - iPhone (Safari): Share → Add to Home Screen.
-   - Android (Chrome): menu → Install app.
-4. After the first load, it runs without a connection.
+1. Upload everything in this folder to the repo root, replacing the old files (`tools/` is optional).
+2. Settings → Pages → deploy from branch `main`, folder `/ (root)`.
+3. **Important:** `sw.js` now says `geoquiz-v2`. Phones that installed v1 pick up the update on the next online launch (you may need to close and reopen the app once or twice).
+4. IPhone: Safari → Share → Add to Home Screen. Android: Chrome → Install app.
 
 ## Updating
-Change `VERSION` at the top of `sw.js` (e.g. `geoquiz-v2`) whenever any file changes. Phones then refresh their cache on the next online launch.
+Change `VERSION` at the top of `sw.js` whenever any file changes.
 
-## Data
-`tools/build.js` regenerates `data.js` and `flags/` from the `world-countries` and `flag-icons` npm packages. If you rerun it, regenerate the file list in `sw.js` too.
+## Data (tools/)
+- `build.js` → `data.js` and `flags/` (npm: world-countries, flag-icons, svgo).
+- `maps.mjs` → `maps.js` (npm: d3-geo, topojson-client, world-atlas, world-countries). Outlines use Natural Earth 50m; overseas territories (e.g. French Guiana, Alaska/Hawaii) are left out of single-country outlines.
+- If you rerun either, regenerate the file list in `sw.js`.
