@@ -308,23 +308,29 @@ let covered = false;
 function revise(id) {
   if (id === 'rv:map') return reviseMap();
   const spec = REV[id];
-  const rows = scopePool().slice().sort((a, b) => spec.sort(a).localeCompare(spec.sort(b)));
+  const sorted = scopePool().slice().sort((a, b) => spec.sort(a).localeCompare(spec.sort(b)));
   const ul = h('ul', { class: 'rv' + (covered ? ' covered' : '') });
-  for (const c of rows) {
-    const li = h('li', { tabindex: '0' }, h('div', { class: 'l' }, spec.l(c)), h('div', { class: 'r' }, spec.r(c)));
-    const toggle = () => { if (ul.classList.contains('covered')) li.classList.toggle('open'); };
-    li.addEventListener('click', toggle);
-    li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
-    ul.append(li);
-  }
+  const fill = rows => {
+    ul.replaceChildren(...rows.map(c => {
+      const li = h('li', { tabindex: '0' }, h('div', { class: 'l' }, spec.l(c)), h('div', { class: 'r' }, spec.r(c)));
+      const toggle = () => { if (ul.classList.contains('covered')) li.classList.toggle('open'); };
+      li.addEventListener('click', toggle);
+      li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      return li;
+    }));
+  };
+  fill(sorted);
   const chip = h('button', { class: 'chip', 'aria-pressed': String(covered) }, 'Cover answers');
   chip.addEventListener('click', () => {
     covered = !covered; chip.setAttribute('aria-pressed', String(covered));
     ul.classList.toggle('covered', covered); ul.querySelectorAll('li.open').forEach(l => l.classList.remove('open'));
   });
+  const shuf = h('button', { class: 'chip', onclick: () => { fill(shuffle(sorted)); window.scrollTo(0, 0); } }, 'Shuffle');
+  const az = h('button', { class: 'chip', onclick: () => { fill(sorted); window.scrollTo(0, 0); } }, 'A–Z');
   render(h('div', { class: 'rvbar' },
-      h('div', { class: 'top' }, h('button', { class: 'back', onclick: menu }, '‹ Menu'), h('span', {}, `${rows.length} pairs`)),
-      h('div', { class: 'rvtitle' }, h('b', {}, `${spec.t} · ${scopeName()}`), chip)),
+      h('div', { class: 'top' }, h('button', { class: 'back', onclick: menu }, '‹ Menu'), h('span', {}, `${sorted.length} pairs`)),
+      h('div', { class: 'rvtitle' }, h('b', {}, `${spec.t} · ${scopeName()}`)),
+      h('div', { class: 'chips rvchips' }, shuf, az, chip)),
     ul);
 }
 function reviseMap() {

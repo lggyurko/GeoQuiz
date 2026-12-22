@@ -80,6 +80,7 @@ p.sub.small{font-size:.88rem;margin:8px 0 0}
 
 .rvbar{position:sticky;top:0;z-index:5;background:var(--sea);margin:0 -16px;padding:2px 16px 8px;border-bottom:1px solid var(--line)}
 .rvtitle{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.rvchips{margin-top:8px}.rvchips .chip{padding:6px 14px}
 .rvtitle b{font:600 1.05rem var(--serif)}
 .rv{list-style:none;margin:10px 0 0;padding:0 12px;background:var(--paper);border:1.5px solid var(--ink);border-radius:4px}
 .rv li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
