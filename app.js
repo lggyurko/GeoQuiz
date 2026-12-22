@@ -15,6 +15,10 @@ const GROUPS = [
     { id: 'name2shape', t: 'Name → shape',      d: 'Pick the right outline' },
     { id: 'shape2name', t: 'Shape → name',      d: 'Which country is this outline?' },
     { id: 'mapmix',     t: 'Maps mixed',        d: 'All three map types in one round' } ] },
+  { t: 'Revision (no scoring)', cats: [
+    { id: 'rv:c2flag', t: 'Country → flag',  rv: 1 }, { id: 'rv:flag2c', t: 'Flag → country',  rv: 1 },
+    { id: 'rv:c2cap',  t: 'Country → capital', rv: 1 }, { id: 'rv:cap2c', t: 'Capital → country', rv: 1 },
+    { id: 'rv:map',    t: 'Map with country names', rv: 1 } ] },
 ];
 const SINGLE = ['c2cap', 'cap2c', 'c2flag', 'flag2c'], MAPK = ['findmap', 'name2shape', 'shape2name'];
 const app = document.getElementById('app');
@@ -97,9 +101,10 @@ function menu() {
   const chip = (label, pressed, fn) => h('button', { class: 'chip', 'aria-pressed': String(pressed), onclick: fn }, label);
   const set = (k, v) => { settings[k] = v; store.set('geo.settings', settings); menu(); };
   const catBtn = cat => {
-    const b = store.get(bestKey(cat.id), null);
-    return h('button', { class: 'cat', onclick: () => start(cat.id) },
-      h('div', {}, h('b', {}, cat.t), h('small', {}, cat.d)),
+    const b = cat.rv ? null : store.get(bestKey(cat.id), null);
+    const d = !cat.rv ? cat.d : cat.id === 'rv:map' ? 'Every country named; tap one for its flag and capital' : `All ${scopePool().length} pairs in a list`;
+    return h('button', { class: 'cat', onclick: () => cat.rv ? revise(cat.id) : start(cat.id) },
+      h('div', {}, h('b', {}, cat.t), h('small', {}, d)),
       b ? h('span', { class: 'best' }, `Best ${b.s}/${b.n}`) : null);
   };
   render(
@@ -175,19 +180,44 @@ function quiz(st) {
 }
 
 // ---------- find on the map ----------
-function mapWidget(key, onPick) {
+function mapWidget(key, onPick, opts = {}) {
   const m = MAPS[key], NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'map'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Map');
   svg.style.aspectRatio = `${m.w} / ${m.h}`;
-  svg.innerHTML = `<path class="ctx" d="${m.ctx}"/>` + m.paths.map(p => `<path class="cty" data-c="${p[0]}" d="${p[1]}"/>`).join('') + '<g class="marks"></g>';
+  svg.innerHTML = `<path class="ctx" d="${m.ctx}"/>` + m.paths.map(p => `<path class="cty" data-c="${p[0]}" d="${p[1]}"/>`).join('') + '<g class="labels"></g><g class="marks"></g>';
   const marks = svg.querySelector('.marks');
+  const labels = [];
+  if (opts.labels) {
+    const g = svg.querySelector('.labels');
+    for (const [c, x, y] of m.labels) {
+      const el = document.createElementNS(NS, 'text'); el.setAttribute('class', 'lbl'); el.setAttribute('x', x); el.setAttribute('y', y);
+      el.textContent = byCode[c].n; g.append(el); labels.push({ el, x, y, t: byCode[c].n, a: byCode[c].a });
+    }
+    labels.sort((p, q) => q.a - p.a);
+  }
+  // Greedy label placement: larger countries first, skip labels that would overlap or lie outside the view.
+  function layout(u) {
+    const fs = 11, pad = 2 * u, placed = [];
+    for (const L of labels) {
+      const w = L.t.length * fs * 0.56 * u, hh = fs * 1.15 * u;
+      const cx = Math.min(Math.max(L.x, vb.x + w / 2), vb.x + vb.w - w / 2);  // keep the text inside the view
+      const x0 = cx - w / 2, x1 = cx + w / 2, y0 = L.y - hh / 2, y1 = L.y + hh / 2;
+      let show = L.x >= vb.x && L.x <= vb.x + vb.w && L.y >= vb.y && L.y <= vb.y + vb.h;
+      if (show) for (const r of placed) if (x0 < r[2] + pad && x1 > r[0] - pad && y0 < r[3] + pad && y1 > r[1] - pad) { show = false; break; }
+      if (show) placed.push([x0, y0, x1, y1]);
+      L.el.style.display = show ? '' : 'none';
+      if (show) { L.el.setAttribute('x', cx); L.el.setAttribute('font-size', fs * u); L.el.setAttribute('stroke-width', 3 * u); }
+    }
+  }
   let vb = { x: 0, y: 0, w: m.w, h: m.h }, locked = false;
   const minW = m.w / 14;
   const upp = () => vb.w / (svg.getBoundingClientRect().width || m.w);
   function apply() {
     svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
-    marks.querySelectorAll('circle').forEach(c => c.setAttribute('r', 13 * upp()));
+    const u = upp();
+    marks.querySelectorAll('circle').forEach(c => c.setAttribute('r', 13 * u));
+    if (labels.length) layout(u);
   }
   function clamp() {
     vb.w = Math.min(m.w, Math.max(minW, vb.w)); vb.h = vb.w * m.h / m.w;
@@ -229,6 +259,11 @@ function mapWidget(key, onPick) {
     zb('+', 'Zoom in', () => zoomAt(1.6, ...ctr())), zb('−', 'Zoom out', () => zoomAt(1 / 1.6, ...ctr())),
     zb('⤢', 'Reset view', () => { vb = { x: 0, y: 0, w: m.w, h: m.h }; apply(); })));
   apply();
+  if (window.ResizeObserver) new ResizeObserver(apply).observe(svg); else requestAnimationFrame(apply);
+  function select(c) {
+    svg.querySelectorAll('.cty.sel').forEach(e => e.classList.remove('sel'));
+    const el = svg.querySelector(`.cty[data-c="${c}"]`); if (el) { svg.insertBefore(el, svg.querySelector('.labels')); el.classList.add('sel'); }
+  }
   function reveal(correct, picked) {
     locked = true;
     const front = c => { const el = svg.querySelector(`.cty[data-c="${c}"]`); if (el) svg.insertBefore(el, marks); return el; };
@@ -243,7 +278,7 @@ function mapWidget(key, onPick) {
       vb.w = w; vb.h = w * m.h / m.w; vb.x = cx - vb.w / 2; vb.y = cy - vb.h / 2; clamp(); apply();
     } else apply();
   }
-  return { el: wrap, reveal };
+  return { el: wrap, reveal, select };
 }
 
 function findQuiz(st) {
@@ -259,6 +294,47 @@ function findQuiz(st) {
   render(...header(st),
     h('div', { class: 'q slim' }, h('div', { class: 'lbl' }, LABEL.findmap), h('div', { class: 'big' }, c.n)),
     mw.el, h('p', { class: 'sub small hint' }, 'Tap a country. Pinch or drag to zoom and pan.'), fb);
+}
+
+// ---------- revision (lists and labelled maps) ----------
+const REV = {
+  'rv:c2flag': { t: 'Country → flag',    sort: c => c.n,      l: c => c.n,               r: c => flagImg(c, `Flag of ${c.n}`) },
+  'rv:flag2c': { t: 'Flag → country',    sort: c => c.n,      l: c => flagImg(c, `Flag of ${c.n}`), r: c => c.n },
+  'rv:c2cap':  { t: 'Country → capital', sort: c => c.n,      l: c => c.n,               r: c => c.cap.join(', ') },
+  'rv:cap2c':  { t: 'Capital → country', sort: c => c.cap[0], l: c => c.cap.join(', '),  r: c => c.n },
+};
+const scopeName = () => settings.scope === 'Global' ? 'Global mix' : settings.scope;
+let covered = false;
+function revise(id) {
+  if (id === 'rv:map') return reviseMap();
+  const spec = REV[id];
+  const rows = scopePool().slice().sort((a, b) => spec.sort(a).localeCompare(spec.sort(b)));
+  const ul = h('ul', { class: 'rv' + (covered ? ' covered' : '') });
+  for (const c of rows) {
+    const li = h('li', { tabindex: '0' }, h('div', { class: 'l' }, spec.l(c)), h('div', { class: 'r' }, spec.r(c)));
+    const toggle = () => { if (ul.classList.contains('covered')) li.classList.toggle('open'); };
+    li.addEventListener('click', toggle);
+    li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+    ul.append(li);
+  }
+  const chip = h('button', { class: 'chip', 'aria-pressed': String(covered) }, 'Cover answers');
+  chip.addEventListener('click', () => {
+    covered = !covered; chip.setAttribute('aria-pressed', String(covered));
+    ul.classList.toggle('covered', covered); ul.querySelectorAll('li.open').forEach(l => l.classList.remove('open'));
+  });
+  render(h('div', { class: 'rvbar' },
+      h('div', { class: 'top' }, h('button', { class: 'back', onclick: menu }, '‹ Menu'), h('span', {}, `${rows.length} pairs`)),
+      h('div', { class: 'rvtitle' }, h('b', {}, `${spec.t} · ${scopeName()}`), chip)),
+    ul);
+}
+function reviseMap() {
+  const info = h('div', { class: 'info' }, h('span', { class: 'sub small' }, 'Tap a country for its flag and capital. Zoom in to see more names.'));
+  const mw = mapWidget(settings.scope, c => {
+    const co = byCode[c]; mw.select(c);
+    info.replaceChildren(flagImg(co, `Flag of ${co.n}`), h('div', {}, h('b', {}, co.n), h('span', {}, `Capital: ${co.cap.join(', ')}`)));
+  }, { labels: true });
+  render(h('div', { class: 'top' }, h('button', { class: 'back', onclick: menu }, '‹ Menu'), h('span', {}, `Map · ${scopeName()}`)),
+    mw.el, info);
 }
 
 function results(st) {
